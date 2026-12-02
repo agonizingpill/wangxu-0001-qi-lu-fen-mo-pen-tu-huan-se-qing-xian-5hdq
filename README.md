@@ -45,13 +45,13 @@ curl -fsS http://127.0.0.1:18420/auth/login \
 | 职责 | API | 业务约束 |
 |---|---|---|
 | 喷房与换色序列 | `GET/POST /lines`、`GET/POST /changeovers`、`GET /changeovers/{code}` | 出发颜色等于当前已放行颜色，单线单活动工单 |
-| 隔离及试片 | `POST /changeovers/{code}/isolation`、`POST /changeovers/{code}/coupons`、`GET /changeovers/{code}/cleanout` | 每轮引用唯一已封隔离桶，只登记一张试片，留存各轮证据 |
+| 隔离及试片 | `POST /changeovers/{code}/isolation`、`POST /changeovers/{code}/coupons`、`POST /changeovers/{code}/retest`、`GET /changeovers/{code}/cleanout` | 每轮引用唯一已封隔离桶，只登记一张试片，留存各轮证据 |
 | 标样与模型 | `GET /calibration/coverage`、`POST /calibration/references`、`GET /jobs/{job_id}` | 标样以唯一编号追加；词汇覆盖、样本量和标签双类是计算条件 |
 | 首件与交接 | `POST /changeovers/{code}/first-article`、`GET /changeovers/{code}/handoff` | 首件须独立于试片人员、与当前轮和目标颜色一致；色差 ≤1.0 且异色点 ≤2 |
 
 ## 模型口径
 
-每项作业读取按标样编号排序的历史，分别独热编码上色和目标色，标准化清线时长、试片异色点、色差、残粉质量，使用 L2 正则化逻辑回归计算夹色概率。概率达到 0.45 时进入复洗，其他结果进入人工首件核验。作业保留概率、阈值、样本数和训练语料 SHA-256。训练至少需要 24 个标样、两个标签类别及对应的新旧颜色词汇。模拟标样使用随机种子 31109，模型参数固定，回放同一输入得到同一结论。
+每项作业读取按标样编号排序的历史，分别独热编码上色和目标色，标准化清线时长、试片异色点、色差、残粉质量，使用 L2 正则化逻辑回归计算夹色概率。色差仪读数带 ±0.10 的仪器误差，因此同一试片按读数下限和上限各算一次概率：两端都达到 0.45 即复洗，两端都低于 0.45 送首件；只有一端到线时保留原隔离桶，换另一台仪器复测原试片，复测前不送首件。两人同时提交复测时只受理先到的一份读数和误差，后到者作废且不计复测次数；复测仍跨线即复洗。worker 重试或筛查中断恢复时，已记录的判定原样返回，不重复计复测。作业保留概率、阈值、读数上下限、样本数和训练语料 SHA-256。训练至少需要 24 个标样、两个标签类别及对应的新旧颜色词汇。模拟标样使用随机种子 31109，模型参数固定，回放同一输入得到同一结论。
 
 ## 结构及配置
 

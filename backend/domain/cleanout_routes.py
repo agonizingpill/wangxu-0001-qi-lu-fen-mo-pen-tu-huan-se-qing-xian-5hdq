@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends
 from core.access import allow
 from core.db import transaction
 from domain.coupon_book import CouponReading, evidence, record_coupon
+from domain.coupon_retest import RetestReading, retest
 from domain.powder_isolation import IsolationEntry, isolate
 
 router = APIRouter(prefix="/changeovers", tags=["清线见证"])
@@ -25,3 +26,9 @@ def add_isolation(code: str, body: IsolationEntry, actor=Depends(allow("operator
 def add_coupon(code: str, body: CouponReading, actor=Depends(allow("operator", "admin"))):
     with transaction() as conn:
         return record_coupon(conn, code, body, actor["username"])
+
+
+@router.post("/{code}/retest", status_code=202)
+def add_retest(code: str, body: RetestReading, actor=Depends(allow("operator", "admin"))):
+    with transaction() as conn:
+        return retest(conn, code, body, actor["username"])

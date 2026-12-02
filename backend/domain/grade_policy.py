@@ -16,6 +16,7 @@ class Phase(StrEnum):
     PLANNED = "planned"
     ISOLATED = "isolated"
     SCREENING = "screening"
+    RETEST = "retest"
     HELD = "held"
     RELEASE_READY = "release_ready"
     RELEASED = "released"
@@ -29,3 +30,5 @@ MAX_RELEASE_DELTA = 1.0
 MAX_RELEASE_SPECKS = 2
 CONTAMINATION_THRESHOLD = 0.45
 MIN_TRAINING_COUNT = 24
+# The colorimeter's stated error is +/-0.10 delta units per reading.
+COLOR_DELTA_ERROR = 0.10

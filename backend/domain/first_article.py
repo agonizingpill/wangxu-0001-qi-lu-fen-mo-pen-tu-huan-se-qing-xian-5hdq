@@ -23,14 +23,23 @@ def verify_article(conn, code, body, actor):
         raise DomainError(409, "The current cleanout coupon must clear screening before first-article review")
     current = conn.execute(
         """
-        SELECT c.serial,c.taken_by FROM check_coupons c
-        JOIN contamination_screens s ON s.coupon_serial=c.serial AND s.decision='inspect'
+        SELECT c.serial,c.taken_by,s.decision FROM check_coupons c
+        JOIN contamination_screens s ON s.coupon_serial=c.serial
         WHERE c.changeover_code=%s AND c.round=%s
         """,
         (code, change["cleanout_round"]),
     ).fetchone()
     if current is None or current["serial"] != body.coupon_serial or body.serial == body.coupon_serial:
         raise DomainError(409, "Provide the current round coupon and a separate first-article serial")
+    # A boundary coupon that needed a second instrument may only proceed on that retest's verdict.
+    if current["decision"] == "retest":
+        retest_verdict = conn.execute(
+            "SELECT decision FROM coupon_retests WHERE coupon_serial=%s", (current["serial"],),
+        ).fetchone()
+        if retest_verdict is None or retest_verdict["decision"] != "inspect":
+            raise DomainError(409, "Coupon is still crossing the risk line and awaits a second instrument")
+    elif current["decision"] != "inspect":
+        raise DomainError(409, "The current cleanout coupon is not clear for first-article review")
     if current["taken_by"] == actor:
         raise DomainError(409, "First article sign-off must be independent of the coupon operator")
     if (body.observed_color != change["target_color"] or body.measured_delta > MAX_RELEASE_DELTA
